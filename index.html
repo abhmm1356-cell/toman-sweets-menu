@@ -8,7 +8,7 @@
   <meta name="keywords" content="أسطورة الحلويات السورية تومان, تومان, Toman Sweets, Syrian Sweets Legend, حلويات سورية, حلويات حلبية, بقلاوة, كنافة, العاشر من رمضان, المجاورة 26, شارع الإمام الشافعي, تأسس عام 1980" />
   <meta property="og:title" content="أسطورة الحلويات السورية تومان | Toman Sweets — Syrian Sweets Legend" />
   <meta property="og:description" content="الطعم يلي ما بينتسى ✨ | تأسس عام 1980 — العاشر من رمضان - شارع الإمام الشافعي - المجاورة 26 - عمارات الكومبوند." />
-  <meta property="og:image" content="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23f7df91'/%3E%3Cstop offset='50%25' stop-color='%23d4af37'/%3E%3Cstop offset='100%25' stop-color='%239b7414'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='128' height='128' rx='64' fill='%23100d07'/%3E%3Ccircle cx='64' cy='64' r='58' fill='none' stroke='url(%23g)' stroke-width='4'/%3E%3Ccircle cx='64' cy='64' r='50' fill='none' stroke='%23d4af37' stroke-opacity='0.35' stroke-width='1.5'/%3E%3Cpath d='M44 43 L52 33 L64 41 L76 33 L84 43 L80 51 H48 Z' fill='url(%23g)'/%3E%3Ctext x='64' y='78' text-anchor='middle' font-family='Cairo,Arial,sans-serif' font-size='28' font-weight='900' fill='%23f5df9c'%3E%D8%AA%D9%88%D9%85%D8%A7%D9%86%3C/text%3E%3Ctext x='64' y='97' text-anchor='middle' font-family='Georgia,serif' font-size='10.5' font-weight='700' letter-spacing='2.2' fill='%23d4af37'%3ETOMAN%201980%3C/text%3E%3C/svg%3E" />
+  <meta property="og:image" content="https://toman-sweets-menu.github.io/toman-sweets-menu/logo.png" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
   <link id="tomanManifestLink" rel="manifest" href="manifest.json" />
@@ -1420,7 +1420,7 @@
         curSrc.match(/https?:\/\/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i);
       if (thumbMatch && thumbMatch[1] && imgEl.dataset.driveLh3Tried !== '1') {
         imgEl.dataset.driveLh3Tried = '1';
-        const lh3Url = 'https://lh3.googleusercontent.com/d/' + thumbMatch[1] + '=w800';
+        const lh3Url = 'https://lh3.googleusercontent.com/d/' + thumbMatch[1] + '=w600';
         if (imgEl.dataset && imgEl.dataset.src) imgEl.dataset.src = lh3Url;
         imgEl.src = lh3Url;
         return true;
@@ -3490,7 +3490,8 @@
           item.unit = item.unitType === 'weight' ? 'كيلو' : (item.unitType === 'custom' ? 'حسب الطلب' : 'قطعة');
         }
         if (!item.desc && item.description) item.desc = String(item.description).trim();
-        if (!item.img && (item.image || item.ImageURL)) item.img = String(item.image || item.ImageURL).trim();
+        const resolvedItemImg = normalizeDriveImageUrl(item.image || item.imageUrl || item.img || item.photo || item.ImageURL || '');
+        if (resolvedItemImg) item.img = resolvedItemImg;
         if (!item.oldPrice && (item.old_price || item.OldPrice)) item.oldPrice = Number(item.old_price || item.OldPrice) || 0;
         item.mainBranch = true;
         item.available = isItemAvailable(item);
@@ -3514,7 +3515,7 @@
             String(i.emoji || '').trim(),
             isItemAvailable(i),
             true,
-            String(i.img || i.image || i.ImageURL || '').trim(),
+            normalizeDriveImageUrl((i && (i.image || i.imageUrl || i.img || i.photo || i.ImageURL)) || ''),
             isItemPopular(i)
           ])
           .sort((a, b) => a[0] - b[0])
@@ -3554,7 +3555,7 @@
                     const catStr = String((item && (item.category || item.Category)) || 'الحلو').trim();
                     const descStr = String((item && (item.desc || item.description || item.Description)) || 'مخبوز طازج يومياً').trim();
                     const emojiStr = String((item && (item.emoji || item.Emoji)) || '🥐').trim();
-                    const imgStr = String((item && (item.img || item.image || item.ImageURL)) || '').trim();
+                    const imgStr = normalizeDriveImageUrl((item && (item.image || item.imageUrl || item.img || item.photo || item.ImageURL)) || '');
                     const uType = normalizeUnitType(item && (item.unitType || item.UnitType), catStr, idNum, nameStr, item && item.by_weight);
                     const normalized = {
                       ...item,
@@ -3677,7 +3678,7 @@
               const emojiCol = String(cell('emoji', '', isNewGviz ? 6 : 11) || '🥐').trim();
               const availRaw = cell('available', '', isNewGviz ? 7 : 8);
               const availVal = availRaw === '' ? true : parseSheetBoolClient(availRaw, true);
-              const imgVal = String(cell('imageurl', 'image', isNewGviz ? 8 : 6) || '').trim();
+              const imgVal = normalizeDriveImageUrl(cell('imageurl', 'image', isNewGviz ? 8 : 6) || cell('photo', 'img', -1) || '');
               const oldPriceVal = Number(cell('oldprice', 'old_price', isNewGviz ? 9 : 5)) || 0;
               const popRaw = isNewGviz ? cell('popular', '', 10) : cell('badge', '', 9);
               const isPop = parseSheetBoolClient(popRaw, false) || (typeof popRaw === 'string' && popRaw.trim().length > 0 && popRaw.trim().toLowerCase() !== 'false');
@@ -4019,25 +4020,33 @@
       return true;
     }
 
+    function normalizeDriveImageUrl(url) {
+      const s = String(url || '').trim();
+      if (!s) return '';
+      const driveFileMatch = s.match(/https?:\/\/(?:drive|docs)\.google\.com\/(?:.*\/)?file\/d\/([a-zA-Z0-9_-]+)/i);
+      const driveParamMatch = s.match(/https?:\/\/(?:drive|docs)\.google\.com\/(?:open|uc|thumbnail)\?(?:[^#\s]*&)?id=([a-zA-Z0-9_-]+)/i);
+      const id = (driveFileMatch && driveFileMatch[1]) || (driveParamMatch && driveParamMatch[1]) || '';
+      if (id) {
+        return `https://lh3.googleusercontent.com/d/${id}=w600`;
+      }
+      return s;
+    }
+
     function normalizeExternalImageUrl(rawUrl) {
-      const s = String(rawUrl || '').trim();
+      const normalizedDrive = normalizeDriveImageUrl(rawUrl);
+      const s = String(normalizedDrive || '').trim();
       if (!s || !isSafeImageUrl(s)) return [];
 
-      // 1. Google Drive direct image normalization (automatic thumbnail <-> lh3 fallback)
-      const driveFileMatch = s.match(/https?:\/\/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i);
-      const driveParamMatch = s.match(/https?:\/\/(?:drive|docs)\.google\.com\/(?:open|uc|thumbnail)\?[^\s]*[?&]?id=([a-zA-Z0-9_-]+)/i);
+      // 1. Google Drive direct CDN normalization (lh3 CDN primary -> thumbnail fallback)
+      const driveFileMatch = s.match(/https?:\/\/(?:drive|docs)\.google\.com\/(?:.*\/)?file\/d\/([a-zA-Z0-9_-]+)/i);
+      const driveParamMatch = s.match(/https?:\/\/(?:drive|docs)\.google\.com\/(?:open|uc|thumbnail)\?(?:[^#\s]*&)?id=([a-zA-Z0-9_-]+)/i);
       const driveLh3Match = s.match(/https?:\/\/lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/i);
       const driveId = (driveFileMatch && driveFileMatch[1]) || (driveParamMatch && driveParamMatch[1]) || (driveLh3Match && driveLh3Match[1]) || '';
       if (driveId) {
-        if (driveLh3Match) {
-          return [
-            `https://lh3.googleusercontent.com/d/${driveId}=w800`,
-            `https://drive.google.com/thumbnail?id=${driveId}&sz=w800`
-          ];
-        }
+        const lh3Primary = (driveLh3Match && /=[ws]\d+/i.test(s)) ? s : `https://lh3.googleusercontent.com/d/${driveId}=w600`;
         return [
-          `https://drive.google.com/thumbnail?id=${driveId}&sz=w800`,
-          `https://lh3.googleusercontent.com/d/${driveId}=w800`
+          lh3Primary,
+          `https://drive.google.com/thumbnail?id=${driveId}&sz=w800`
         ];
       }
 
@@ -4052,7 +4061,7 @@
 
     function resolveProductImage(item) {
       if (!item) return { primary: '', candidates: [] };
-      const rawManualImg = String(item.img || item.image || item.ImageURL || '').trim();
+      const rawManualImg = normalizeDriveImageUrl(item.image || item.imageUrl || item.img || item.photo || item.ImageURL || '');
       if (!rawManualImg) {
         return { primary: '', candidates: [] };
       }
@@ -4431,7 +4440,7 @@
             <button type="button" onclick="shareProductWhatsApp(${item.id})" aria-label="مشاركة ${safeName}" title="مشاركة الصنف" class="toman-card-share-btn">
               <span>📤</span>
             </button>
-            ${safeImgPrimary ? `<img src="${eagerLoad ? safeImgPrimary : SC_BLANK_IMG}" data-src="${safeImgPrimary}" data-unloaded="${eagerLoad ? '0' : '1'}" width="300" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-item-id="${item.id}" data-try-idx="0" alt="${safeName}" onerror="handleProductImgError(this)" />` : ''}
+            ${safeImgPrimary ? `<img src="${eagerLoad ? safeImgPrimary : SC_BLANK_IMG}" data-src="${safeImgPrimary}" data-unloaded="${eagerLoad ? '0' : '1'}" width="300" height="300" loading="lazy" decoding="async" referrerPolicy="no-referrer" data-item-id="${item.id}" data-try-idx="0" alt="${safeName}" onerror="handleProductImgError(this)" />` : ''}
             <div id="prodFallback_${item.id}" class="flex flex-col items-center justify-center gap-1" style="${safeImgPrimary ? 'display:none;' : 'display:flex;'}">
               <div class="relative flex items-center justify-center">
                 <img src="./logo.png" onerror="this.onerror=null;this.src=window.TOMAN_LOGO_SVG_DATA_URI||'';" alt="شعار تومان" class="w-11 h-11 rounded-full border border-[#d4af37]/50 opacity-85 shadow-md" />
@@ -4500,7 +4509,7 @@
           <div class="toman-spotlight-card">
             <div class="toman-spotlight-thumb">
               <span style="position:absolute;top:6px;right:6px;z-index:5;pointer-events:none;" class="px-1.5 py-0.5 rounded-md bg-[#d4af37] text-[#0a0a0a] text-[9px] font-black">${tagText}</span>
-              ${safeImg ? `<img src="${safeImg}" alt="${safeName}" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-item-id="${item.id}" data-try-idx="0" onerror="handleSpotlightImgError(this)" />` : ''}
+              ${safeImg ? `<img src="${safeImg}" alt="${safeName}" loading="lazy" decoding="async" referrerPolicy="no-referrer" data-item-id="${item.id}" data-try-idx="0" onerror="handleSpotlightImgError(this)" />` : ''}
               <div class="w-full h-full flex flex-col items-center justify-center gap-1" style="${safeImg ? 'display:none;' : 'display:flex;'}">
                 <div class="relative flex items-center justify-center">
                   <img src="./logo.png" onerror="this.onerror=null;this.src=window.TOMAN_LOGO_SVG_DATA_URI||'';" alt="شعار تومان" class="w-10 h-10 rounded-full border border-[#d4af37]/50 opacity-85" />
@@ -6459,6 +6468,11 @@
         chefAudioPlayer.currentTime = 0;
         chefAudioPlayer.muted = false;
       } catch (e) {}
+      try {
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window && typeof window.speechSynthesis.cancel === 'function') {
+          window.speechSynthesis.cancel();
+        }
+      } catch (e) {}
       setChefAudioUiState('idle', null, '');
     }
 
@@ -6500,7 +6514,10 @@
         throw new Error('NO_WEB_AUDIO');
       }
       if (chefWebAudioCtx.state === 'suspended') {
-        await chefWebAudioCtx.resume();
+        await chefWebAudioCtx.resume().catch(() => {});
+      }
+      if (chefWebAudioCtx.state !== 'running') {
+        throw new Error('WEB_AUDIO_BLOCKED');
       }
       const resp = await fetch(audioUrl);
       const arrBuf = await resp.arrayBuffer();
@@ -6519,6 +6536,54 @@
       src.start(0);
     }
 
+    function speakChefWithBrowserSpeechFallback(rawSpokenText, sessionId, msgIndex = null) {
+      if (sessionId !== chefAudioSessionId) return false;
+      const textToSpeak = normalizeChefSpeechCacheKey(rawSpokenText);
+      if (!textToSpeak || typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+        setChefAudioUiState('idle', null, '');
+        return false;
+      }
+      try {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(textToSpeak);
+        const voices = (typeof window.speechSynthesis.getVoices === 'function') ? window.speechSynthesis.getVoices() : [];
+        const preferredVoice = voices.find(v => /^ar-EG/i.test(v.lang))
+          || voices.find(v => /^ar-SA/i.test(v.lang))
+          || voices.find(v => /^ar/i.test(v.lang));
+        if (preferredVoice) {
+          utterance.voice = preferredVoice;
+          utterance.lang = preferredVoice.lang;
+        } else {
+          utterance.lang = 'ar-EG';
+        }
+        utterance.rate = 1.05;
+        utterance.pitch = 1.0;
+        utterance.onstart = () => {
+          if (sessionId === chefAudioSessionId) {
+            setChefAudioUiState('playing', msgIndex, textToSpeak);
+          }
+        };
+        utterance.onend = () => {
+          if (sessionId === chefAudioSessionId) {
+            setChefAudioUiState('idle', null, '');
+          }
+        };
+        utterance.onerror = () => {
+          if (sessionId === chefAudioSessionId) {
+            setChefAudioUiState('idle', null, '');
+          }
+        };
+        setChefAudioUiState('playing', msgIndex, textToSpeak);
+        window.speechSynthesis.speak(utterance);
+        return true;
+      } catch (speechErr) {
+        if (sessionId === chefAudioSessionId) {
+          setChefAudioUiState('idle', null, '');
+        }
+        return false;
+      }
+    }
+
     async function speakChefText(rawText, msgIndex = null) {
       const cleanSpoken = normalizeChefSpeechCacheKey(rawText);
       if (!cleanSpoken) return;
@@ -6533,9 +6598,9 @@
             if (sessionId === chefAudioSessionId) setChefAudioUiState('idle', null, '');
           };
           chefAudioPlayer.onerror = () => {
+            chefAudioPlayer.onerror = null;
             if (sessionId === chefAudioSessionId) {
-              setChefAudioUiState('idle', null, '');
-              showToast('تعذر تحميل صوت الشيف، اضغط 🔊 للمحاولة مجدداً', true);
+              speakChefWithBrowserSpeechFallback(cleanSpoken, sessionId, msgIndex);
             }
           };
           chefAudioPlayer.muted = false;
@@ -6553,20 +6618,22 @@
           await playAudioUrl(cachedUrl);
           return;
         } catch (cachePlayErr) {
+          if (cachePlayErr && (cachePlayErr.name === 'NotAllowedError' || cachePlayErr.message === 'WEB_AUDIO_BLOCKED')) {
+            speakChefWithBrowserSpeechFallback(cleanSpoken, sessionId, msgIndex);
+            return;
+          }
           chefAudioUrlCache.delete(cleanSpoken);
         }
       }
 
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        setChefAudioUiState('idle', null, '');
-        showToast('⚠️ يرجى الاتصال بالإنترنت لسماع صوت شيف تومان الطبيعي', true);
+        speakChefWithBrowserSpeechFallback(cleanSpoken, sessionId, msgIndex);
         return;
       }
 
       const apiUrl = (typeof getCloudApiUrl === 'function') ? getCloudApiUrl() : '';
       if (!apiUrl || !/^https:\/\//i.test(apiUrl)) {
-        setChefAudioUiState('idle', null, '');
-        showToast('تعذر تحميل صوت الشيف، اضغط 🔊 للمحاولة مجدداً', true);
+        speakChefWithBrowserSpeechFallback(cleanSpoken, sessionId, msgIndex);
         return;
       }
 
@@ -6579,8 +6646,7 @@
         await playAudioUrl(audioUrl);
       } catch (err) {
         if (sessionId !== chefAudioSessionId) return;
-        setChefAudioUiState('idle', null, '');
-        showToast('تعذر تحميل صوت الشيف، اضغط 🔊 للمحاولة مجدداً', true);
+        speakChefWithBrowserSpeechFallback(cleanSpoken, sessionId, msgIndex);
       }
     }
 
