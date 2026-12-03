@@ -4,7 +4,7 @@
  * متوافق بالكامل مع: GitHub Pages | iOS Safari PWA | Android Chrome | Apps Script
  * ============================================================================ */
 
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const CORE_CACHE = `toman-core-${CACHE_VERSION}`;
 const STATIC_CACHE = `toman-static-${CACHE_VERSION}`;
 const CDN_CACHE = `toman-cdn-${CACHE_VERSION}`;
