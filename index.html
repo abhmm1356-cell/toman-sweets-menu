@@ -1416,15 +1416,6 @@
       if (!imgEl) return false;
       const curSrc = String(imgEl.getAttribute('src') || imgEl.src || '').trim();
       if (!curSrc) return false;
-      const thumbMatch = curSrc.match(/https?:\/\/(?:drive|docs)\.google\.com\/(?:open|uc|thumbnail)\?[^\s]*[?&]?id=([a-zA-Z0-9_-]+)/i) ||
-        curSrc.match(/https?:\/\/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i);
-      if (thumbMatch && thumbMatch[1] && imgEl.dataset.driveLh3Tried !== '1') {
-        imgEl.dataset.driveLh3Tried = '1';
-        const lh3Url = 'https://lh3.googleusercontent.com/d/' + thumbMatch[1] + '=w600';
-        if (imgEl.dataset && imgEl.dataset.src) imgEl.dataset.src = lh3Url;
-        imgEl.src = lh3Url;
-        return true;
-      }
       const lh3Match = curSrc.match(/https?:\/\/lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/i);
       if (lh3Match && lh3Match[1] && imgEl.dataset.driveThumbTried !== '1') {
         imgEl.dataset.driveThumbTried = '1';
@@ -2365,7 +2356,7 @@
 
   <script id="scMainScript">
     // رابط Google Apps Script السحابي — متطابق تماماً مع زر النسخ التلقائي في لوحة التحكم (تومان)
-    const DEFAULT_API_URL = "";
+    const DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbyZtQjnwqolCvUIHWuatUxDGrhbGdIN7lBoDWWOcFPVSding1unXRHS7FBMK5_0Ue8s2A/exec";
     const API_URL = DEFAULT_API_URL;
 
     // ============================================================================
@@ -2468,7 +2459,7 @@
     let RAW = JSON.parse(JSON.stringify(FACTORY_RAW));
 
     // رابط Google Apps Script المستقل لأسطورة الحلويات السورية تومان (يُقرأ تلقائياً من API_URL أو toman_api_url بعد ربطه من لوحة الإدارة)
-    const SCRIPT_URL = "";
+    const SCRIPT_URL = DEFAULT_API_URL;
     const FALLBACK_SCRIPT_URL = "";
 
     const DEFAULT_DELIVERY_ZONES = [
@@ -2702,6 +2693,8 @@
         if (parsedCache && parsedCache.settings && typeof parsedCache.settings === 'object') {
           delete parsedCache.settings.adminPin;
           STORE_SETTINGS = { ...STORE_SETTINGS, ...parsedCache.settings };
+          const staticApiUrl = (API_URL || DEFAULT_API_URL || SCRIPT_URL || '').trim();
+          if (staticApiUrl) STORE_SETTINGS.webhookUrl = staticApiUrl;
         }
         if (parsedCache && Array.isArray(parsedCache.offers)) {
           window.__TOMAN_CACHED_OFFERS__ = parsedCache.offers;
@@ -3403,7 +3396,7 @@
         }
         const raw = await res.text();
         const parsed = JSON.parse(raw);
-        if (!parsed || parsed.ok !== true) {
+        if (!parsed || parsed.ok === false || (parsed.ok !== true && !Array.isArray(parsed.items))) {
           throw new Error('INVALID_RESPONSE');
         }
         return parsed;
@@ -3490,8 +3483,11 @@
           item.unit = item.unitType === 'weight' ? 'كيلو' : (item.unitType === 'custom' ? 'حسب الطلب' : 'قطعة');
         }
         if (!item.desc && item.description) item.desc = String(item.description).trim();
-        const resolvedItemImg = normalizeDriveImageUrl(item.image || item.imageUrl || item.img || item.photo || item.ImageURL || '');
-        if (resolvedItemImg) item.img = resolvedItemImg;
+        const resolvedItemImg = normalizeDriveImageUrl(item.image || item.ImageURL || item.img || '');
+        if (resolvedItemImg) {
+          item.image = resolvedItemImg;
+          item.img = resolvedItemImg;
+        }
         if (!item.oldPrice && (item.old_price || item.OldPrice)) item.oldPrice = Number(item.old_price || item.OldPrice) || 0;
         item.mainBranch = true;
         item.available = isItemAvailable(item);
@@ -3515,7 +3511,7 @@
             String(i.emoji || '').trim(),
             isItemAvailable(i),
             true,
-            normalizeDriveImageUrl((i && (i.image || i.imageUrl || i.img || i.photo || i.ImageURL)) || ''),
+            normalizeDriveImageUrl((i && (i.image || i.ImageURL || i.img)) || ''),
             isItemPopular(i)
           ])
           .sort((a, b) => a[0] - b[0])
@@ -3539,23 +3535,26 @@
                 saveMenuCacheToLocal();
               }
             }
-            if (Array.isArray(data.items)) {
-              if (data.items.length === 0) {
+            const rawScriptItems = Array.isArray(data.items) ? data.items : (Array.isArray(data.products) ? data.products : null);
+            if (Array.isArray(rawScriptItems)) {
+              if (rawScriptItems.length === 0) {
                 if (showNotification) {
                   const emptyMsg = 'القائمة السحابية قيد التحديث — يتم عرض المنيو المحلي الآن';
                   showToast('⚠️ ' + emptyMsg, true);
                 }
               } else {
-                const incomingItems = data.items
+                const incomingItems = rawScriptItems
                   .map(item => {
                     const idNum = Number(item && (item.id !== undefined ? item.id : item.ID)) || 0;
-                    const priceNum = Number(item && (item.price !== undefined ? item.price : item.Price)) || 0;
-                    const oldPriceNum = Number(item && (item.oldPrice !== undefined ? item.oldPrice : (item.old_price !== undefined ? item.old_price : item.OldPrice))) || 0;
+                    const rawPrice = item && (item.price !== undefined ? item.price : item.Price);
+                    const priceNum = Number(normalizeDigits(String(rawPrice === undefined || rawPrice === null ? '' : rawPrice)).replace(/,/g, '').trim()) || 0;
+                    const rawOldPrice = item && (item.oldPrice !== undefined ? item.oldPrice : (item.old_price !== undefined ? item.old_price : item.OldPrice));
+                    const oldPriceNum = Number(normalizeDigits(String(rawOldPrice === undefined || rawOldPrice === null ? '' : rawOldPrice)).replace(/,/g, '').trim()) || 0;
                     const nameStr = String((item && (item.name || item.Name)) || '').trim();
                     const catStr = String((item && (item.category || item.Category)) || 'الحلو').trim();
                     const descStr = String((item && (item.desc || item.description || item.Description)) || 'مخبوز طازج يومياً').trim();
                     const emojiStr = String((item && (item.emoji || item.Emoji)) || '🥐').trim();
-                    const imgStr = normalizeDriveImageUrl((item && (item.image || item.imageUrl || item.img || item.photo || item.ImageURL)) || '');
+                    const imgStr = normalizeDriveImageUrl((item && (item.image || item.ImageURL || item.img)) || '');
                     const uType = normalizeUnitType(item && (item.unitType || item.UnitType), catStr, idNum, nameStr, item && item.by_weight);
                     const normalized = {
                       ...item,
@@ -3565,6 +3564,7 @@
                       price: priceNum,
                       desc: descStr,
                       emoji: emojiStr,
+                      image: imgStr,
                       img: imgStr,
                       unitType: uType,
                       by_weight: uType === 'weight',
@@ -4025,9 +4025,10 @@
       if (!s) return '';
       const driveFileMatch = s.match(/https?:\/\/(?:drive|docs)\.google\.com\/(?:.*\/)?file\/d\/([a-zA-Z0-9_-]+)/i);
       const driveParamMatch = s.match(/https?:\/\/(?:drive|docs)\.google\.com\/(?:open|uc|thumbnail)\?(?:[^#\s]*&)?id=([a-zA-Z0-9_-]+)/i);
-      const id = (driveFileMatch && driveFileMatch[1]) || (driveParamMatch && driveParamMatch[1]) || '';
+      const driveLh3Match = s.match(/https?:\/\/lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/i);
+      const id = (driveFileMatch && driveFileMatch[1]) || (driveParamMatch && driveParamMatch[1]) || (driveLh3Match && driveLh3Match[1]) || '';
       if (id) {
-        return `https://lh3.googleusercontent.com/d/${id}=w600`;
+        return `https://drive.google.com/thumbnail?id=${id}&sz=w800`;
       }
       return s;
     }
@@ -4037,17 +4038,13 @@
       const s = String(normalizedDrive || '').trim();
       if (!s || !isSafeImageUrl(s)) return [];
 
-      // 1. Google Drive direct CDN normalization (lh3 CDN primary -> thumbnail fallback)
+      // 1. Google Drive thumbnail format (original script format)
       const driveFileMatch = s.match(/https?:\/\/(?:drive|docs)\.google\.com\/(?:.*\/)?file\/d\/([a-zA-Z0-9_-]+)/i);
       const driveParamMatch = s.match(/https?:\/\/(?:drive|docs)\.google\.com\/(?:open|uc|thumbnail)\?(?:[^#\s]*&)?id=([a-zA-Z0-9_-]+)/i);
       const driveLh3Match = s.match(/https?:\/\/lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/i);
       const driveId = (driveFileMatch && driveFileMatch[1]) || (driveParamMatch && driveParamMatch[1]) || (driveLh3Match && driveLh3Match[1]) || '';
       if (driveId) {
-        const lh3Primary = (driveLh3Match && /=[ws]\d+/i.test(s)) ? s : `https://lh3.googleusercontent.com/d/${driveId}=w600`;
-        return [
-          lh3Primary,
-          `https://drive.google.com/thumbnail?id=${driveId}&sz=w800`
-        ];
+        return [`https://drive.google.com/thumbnail?id=${driveId}&sz=w800`];
       }
 
       // 2. GitHub blob URL -> raw.githubusercontent.com CDN direct URL
@@ -4061,7 +4058,7 @@
 
     function resolveProductImage(item) {
       if (!item) return { primary: '', candidates: [] };
-      const rawManualImg = normalizeDriveImageUrl(item.image || item.imageUrl || item.img || item.photo || item.ImageURL || '');
+      const rawManualImg = normalizeDriveImageUrl(item.image || item.ImageURL || item.img || '');
       if (!rawManualImg) {
         return { primary: '', candidates: [] };
       }
@@ -4440,7 +4437,7 @@
             <button type="button" onclick="shareProductWhatsApp(${item.id})" aria-label="مشاركة ${safeName}" title="مشاركة الصنف" class="toman-card-share-btn">
               <span>📤</span>
             </button>
-            ${safeImgPrimary ? `<img src="${eagerLoad ? safeImgPrimary : SC_BLANK_IMG}" data-src="${safeImgPrimary}" data-unloaded="${eagerLoad ? '0' : '1'}" width="300" height="300" loading="lazy" decoding="async" referrerPolicy="no-referrer" data-item-id="${item.id}" data-try-idx="0" alt="${safeName}" onerror="handleProductImgError(this)" />` : ''}
+            ${safeImgPrimary ? `<img src="${safeImgPrimary}" width="300" height="300" decoding="async" data-item-id="${item.id}" data-try-idx="0" alt="${safeName}" onerror="handleProductImgError(this)" />` : ''}
             <div id="prodFallback_${item.id}" class="flex flex-col items-center justify-center gap-1" style="${safeImgPrimary ? 'display:none;' : 'display:flex;'}">
               <div class="relative flex items-center justify-center">
                 <img src="./logo.png" onerror="this.onerror=null;this.src=window.TOMAN_LOGO_SVG_DATA_URI||'';" alt="شعار تومان" class="w-11 h-11 rounded-full border border-[#d4af37]/50 opacity-85 shadow-md" />
@@ -4509,7 +4506,7 @@
           <div class="toman-spotlight-card">
             <div class="toman-spotlight-thumb">
               <span style="position:absolute;top:6px;right:6px;z-index:5;pointer-events:none;" class="px-1.5 py-0.5 rounded-md bg-[#d4af37] text-[#0a0a0a] text-[9px] font-black">${tagText}</span>
-              ${safeImg ? `<img src="${safeImg}" alt="${safeName}" loading="lazy" decoding="async" referrerPolicy="no-referrer" data-item-id="${item.id}" data-try-idx="0" onerror="handleSpotlightImgError(this)" />` : ''}
+              ${safeImg ? `<img src="${safeImg}" alt="${safeName}" decoding="async" data-item-id="${item.id}" data-try-idx="0" onerror="handleSpotlightImgError(this)" />` : ''}
               <div class="w-full h-full flex flex-col items-center justify-center gap-1" style="${safeImg ? 'display:none;' : 'display:flex;'}">
                 <div class="relative flex items-center justify-center">
                   <img src="./logo.png" onerror="this.onerror=null;this.src=window.TOMAN_LOGO_SVG_DATA_URI||'';" alt="شعار تومان" class="w-10 h-10 rounded-full border border-[#d4af37]/50 opacity-85" />
@@ -4969,6 +4966,7 @@
     let _loyaltyDebounceTimer = null;
 
     function getCloudApiUrl() {
+      const hardcodedApiUrl = (API_URL || DEFAULT_API_URL || SCRIPT_URL || '').trim();
       let queryApi = '';
       try {
         const params = new URLSearchParams(window.location.search || '');
@@ -4980,7 +4978,7 @@
       } catch (e) {}
       let isolatedUrl = '';
       try { isolatedUrl = (localStorage.getItem('toman_api_url') || '').trim(); } catch (e) {}
-      return (queryApi || API_URL || isolatedUrl || STORE_SETTINGS.webhookUrl || GOOGLE_SHEETS_CONFIG.scriptUrl || SCRIPT_URL || '').trim();
+      return (hardcodedApiUrl || queryApi || isolatedUrl || STORE_SETTINGS.webhookUrl || GOOGLE_SHEETS_CONFIG.scriptUrl || '').trim();
     }
 
     function normalizeCustEgyptPhone(raw) {
@@ -6185,7 +6183,7 @@
         '🎉 عزومة بـ 500 جنيه',
         '🎁 بوكس هدية يشرف',
         '🍪 ربع ونص مشكل',
-        '🍫 عشاق الشوكولاتة',
+        '������ عشاق الشوكولاتة',
         '🥟 شعيبيات ووربات بالقشطة'
       ];
       if (drinksAllowed) {
